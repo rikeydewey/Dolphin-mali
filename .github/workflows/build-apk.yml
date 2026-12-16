@@ -1,0 +1,52 @@
+name: Build APK (arm64-v8a)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Isi Externals (submodule)
+        run: ./scripts/fetch-externals.sh
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Pasang NDK dan CMake sesuai proyek
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "platforms;android-34" "build-tools;34.0.0" "ndk;26.1.10909125" "cmake;3.22.1"
+
+      - uses: gradle/actions/setup-gradle@v3
+
+      - name: Build release APK
+        working-directory: Source/Android
+        run: ./gradlew assembleRelease --no-daemon --stacktrace
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: dolphin-mmjr2-arm64-apk
+          path: Source/Android/app/build/outputs/apk/release/*.apk
+
+      - name: Upload log jika gagal
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-logs
+          path: |
+            Source/Android/app/.cxx/**/*.log
+            Source/Android/app/build/reports/**
+          if-no-files-found: ignore
