@@ -26,4 +26,21 @@ git config -f .gitmodules --get-regexp '\.path$' | awk '{print $2}' | while read
   git -C "$path" fetch -q --depth 1 origin "$sha"
   git -C "$path" checkout -q FETCH_HEAD
 done
+# Submodule bersarang (mis. cubeb/cmake/sanitizers-cmake)
+find Externals -maxdepth 2 -name .gitmodules | while read -r gm; do
+  dir=$(dirname "$gm")
+  git config -f "$gm" --get-regexp '\.path$' | while read -r key npath; do
+    name=${key%.path}
+    nurl=$(git config -f "$gm" --get "$name.url")
+    nsha=$(git -C "$dir" ls-tree HEAD "$npath" | awk '{print $3}')
+    [ -z "$nsha" ] && continue
+    if [ -n "$(ls -A "$dir/$npath" 2>/dev/null)" ]; then continue; fi
+    echo "fetch nested $dir/$npath @ ${nsha:0:10}"
+    mkdir -p "$dir/$npath"
+    git -C "$dir/$npath" init -q
+    git -C "$dir/$npath" remote add origin "$nurl"
+    git -C "$dir/$npath" fetch -q --depth 1 origin "$nsha"
+    git -C "$dir/$npath" checkout -q FETCH_HEAD
+  done
+done
 echo "Selesai."
